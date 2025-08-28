@@ -1,17 +1,24 @@
 import Phaser from 'phaser';
-import { SlotScene } from './SlotScene';
+import SlotScene from './SlotScene';
 
 const config: Phaser.Types.Core.GameConfig = {
-  type: Phaser.AUTO,
-  width: 828, // base design width
-  height: 500, // base design height
-  parent: 'game-container', // div ID from Svelte component
+  type: Phaser.CANVAS,
+  width: 828,
+  height: 500,
+  parent: 'phaser-container',
   scale: {
-    mode: Phaser.Scale.FIT,       // Fits the canvas to screen while maintaining ratio
-    autoCenter: Phaser.Scale.CENTER_BOTH, // Center horizontally and vertically
+    mode: Phaser.Scale.FIT,
+    autoCenter: Phaser.Scale.CENTER_BOTH,
+    width: '100%',
+    height: '100%',
+    fullscreenTarget: 'phaser-container',
+    expandParent: false
   },
   physics: { default: 'arcade' },
-  scene: [SlotScene]
+  scene: [SlotScene],
+  dom: {
+    createContainer: true
+  }
 };
 
 export default new Phaser.Game(config);

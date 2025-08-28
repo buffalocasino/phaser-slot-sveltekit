@@ -1,13 +1,16 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
   import { browser } from '$app/environment';
+  import type Phaser from 'phaser';
   import './SlotMachine.css';
 
-  declare global {
-    interface Window {
-      unlockAudio?: () => void;
-    }
+  // Extend the Window interface in a .d.ts file or use type assertion
+  interface CustomWindow extends Window {
+    unlockAudio?: () => void;
   }
+  
+  // Type assertion for window
+  const customWindow = window as unknown as CustomWindow;
 
   export let initialBalance = 1000;
 
@@ -25,10 +28,13 @@
   let winAnimationActive = false;
 
   const unlockAudio = () => {
-    if (game?.sound && game.sound.locked) {
+    if (game?.sound?.locked) {
       game.sound.unlock();
     }
   };
+
+  // Store the unlockAudio reference for cleanup
+  const unlockAudioRef = unlockAudio;
 
   async function initializeGame() {
     if (!browser || game) return;
@@ -69,12 +75,6 @@
 
       game = new Phaser.Game(config);
 
-      window.unlockAudio = unlockAudio;
-
-      window.addEventListener('click', unlockAudio);
-      window.addEventListener('touchstart', unlockAudio);
-      window.addEventListener('keydown', unlockAudio);
-
       unlockAudio();
 
     } catch (error) {
@@ -90,13 +90,6 @@
 
       game.destroy(true);
       game = null;
-    }
-
-    if (window.unlockAudio) {
-      window.removeEventListener('click', window.unlockAudio);
-      window.removeEventListener('touchstart', window.unlockAudio);
-      window.removeEventListener('keydown', window.unlockAudio);
-      delete window.unlockAudio;
     }
   }
 
@@ -115,10 +108,20 @@
     window.addEventListener('spin-complete', handleSpinComplete as EventListener);
     initializeGame();
     
+    // Set up window event listeners
+    customWindow.unlockAudio = unlockAudioRef;
+    window.addEventListener('click', unlockAudioRef);
+    window.addEventListener('touchstart', unlockAudioRef);
+    window.addEventListener('keydown', unlockAudioRef);
+
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('spin-complete', handleSpinComplete as EventListener);
       cleanupGame();
+      window.removeEventListener('click', unlockAudioRef);
+      window.removeEventListener('touchstart', unlockAudioRef);
+      window.removeEventListener('keydown', unlockAudioRef);
+      delete customWindow.unlockAudio;
     };
   });
 
@@ -170,6 +173,34 @@
     }
   }
 
+  function toggleFullscreen() {
+    if (!game) return;
+    
+    const element = document.documentElement; // Target the whole document for fullscreen
+    
+    if (!document.fullscreenElement) {
+      if (element.requestFullscreen) {
+        element.requestFullscreen().then(() => {
+          // After entering fullscreen, ensure the game scales properly
+          if (game) {
+            game.scale.refresh();
+          }
+        }).catch(err => {
+          console.error('Error attempting to enable fullscreen:', err);
+        });
+      }
+    } else {
+      if (document.exitFullscreen) {
+        document.exitFullscreen().then(() => {
+          // After exiting fullscreen, ensure the game scales back properly
+          if (game) {
+            game.scale.refresh();
+          }
+        });
+      }
+    }
+  }
+
   function incBet() {
     bet = Math.min(maxBet, bet + 1);
   }
@@ -200,6 +231,12 @@
     <button class="control-btn paylines-btn" on:click={togglePaylines}>
       PAYLINES {showPaylines ? 'ON' : 'OFF'}
     </button>
+    
+    <div class="control-group">
+      <button class="btn btn-control" on:click={toggleFullscreen} title="Toggle Fullscreen">
+        <span class="icon">⛶</span>
+      </button>
+    </div>
     
     <div class="balance">
       <span class="balance-label">Balance:</span>
@@ -356,5 +393,20 @@
     font-weight: bold;
     font-size: 1.2em;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  }
+  
+  .btn-control {
+    background: #444;
+    color: white;
+    font-size: 1.2em;
+    padding: 0 10px;
+  }
+  
+  .btn-control:hover {
+    background: #555;
+  }
+  
+  .icon {
+    font-size: 1.5em;
   }
 </style>
