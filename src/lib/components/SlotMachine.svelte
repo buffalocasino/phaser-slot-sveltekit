@@ -176,27 +176,39 @@
   function toggleFullscreen() {
     if (!game) return;
     
-    const element = document.documentElement; // Target the whole document for fullscreen
+    const element = document.documentElement;
     
-    if (!document.fullscreenElement) {
-      if (element.requestFullscreen) {
-        element.requestFullscreen().then(() => {
-          // After entering fullscreen, ensure the game scales properly
-          if (game) {
-            game.scale.refresh();
-          }
-        }).catch(err => {
+    // Check for various fullscreen APIs across different browsers
+    const requestFullscreen = 
+      element.requestFullscreen || 
+      (element as any).webkitRequestFullscreen || 
+      (element as any).msRequestFullscreen ||
+      (element as any).mozRequestFullScreen;
+
+    const exitFullscreen = 
+      document.exitFullscreen || 
+      (document as any).webkitExitFullscreen || 
+      (document as any).msExitFullscreen ||
+      (document as any).mozCancelFullScreen;
+
+    // Check if we're in fullscreen (check all vendor prefixes)
+    const isFullscreen = 
+      document.fullscreenElement ||
+      (document as any).webkitFullscreenElement ||
+      (document as any).msFullscreenElement ||
+      (document as any).mozFullScreenElement;
+
+    if (!isFullscreen) {
+      // Enter fullscreen
+      if (requestFullscreen) {
+        requestFullscreen.call(element).catch(err => {
           console.error('Error attempting to enable fullscreen:', err);
         });
       }
     } else {
-      if (document.exitFullscreen) {
-        document.exitFullscreen().then(() => {
-          // After exiting fullscreen, ensure the game scales back properly
-          if (game) {
-            game.scale.refresh();
-          }
-        });
+      // Exit fullscreen
+      if (exitFullscreen) {
+        exitFullscreen.call(document);
       }
     }
   }
